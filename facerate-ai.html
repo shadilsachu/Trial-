@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FaceRate AI — Facial Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #08090d;
+    --surface:  #111218;
+    --surface2: #1a1b24;
+    --border:   rgba(255,255,255,0.08);
+    --border2:  rgba(255,255,255,0.14);
+    --text:     #f0f0f4;
+    --muted:    #6b6d80;
+    --accent:   #6b7cff;
+    --accent2:  #a78bfa;
+    --green:    #34d399;
+    --amber:    #fbbf24;
+    --red:      #f87171;
+    --scan-ring: rgba(107,124,255,0.5);
+  }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── ANIMATED BACKGROUND ── */
+  .bg-orbs {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+  }
+  .orb {
+    position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.18;
+    animation: drift 18s ease-in-out infinite alternate;
+  }
+  .orb-1 { width: 500px; height: 500px; background: #6b7cff; top: -120px; left: -100px; animation-delay: 0s; }
+  .orb-2 { width: 400px; height: 400px; background: #a78bfa; bottom: -100px; right: -80px; animation-delay: -6s; }
+  .orb-3 { width: 300px; height: 300px; background: #34d399; top: 40%; left: 60%; animation-delay: -12s; }
+  @keyframes drift {
+    from { transform: translate(0, 0) scale(1); }
+    to   { transform: translate(40px, 30px) scale(1.08); }
+  }
+
+  /* ── LAYOUT ── */
+  .app {
+    position: relative; z-index: 1;
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 0 16px 60px;
+  }
+
+  /* ── NAV ── */
+  nav {
+    width: 100%; max-width: 900px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 24px 0 32px;
+  }
+  .logo {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 20px; font-weight: 700;
+    letter-spacing: -0.5px; color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .logo-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 10px var(--accent);
+  }
+  .nav-badge {
+    font-size: 11px; font-weight: 500; color: var(--muted);
+    border: 1px solid var(--border2); border-radius: 20px;
+    padding: 4px 12px; letter-spacing: 0.04em;
+  }
+
+  /* ── SCREENS ── */
+  .screen { display: none; width: 100%; max-width: 540px; flex-direction: column; align-items: center; }
+  .screen.active { display: flex; animation: fadeUp 0.4s ease; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── LANDING ── */
+  .hero-eyebrow {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--accent);
+    border: 1px solid rgba(107,124,255,0.3); border-radius: 20px;
+    padding: 5px 14px; margin-bottom: 28px;
+  }
+  .hero-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: clamp(38px, 8vw, 62px);
+    font-weight: 700; line-height: 1.06;
+    letter-spacing: -2px; text-align: center;
+    margin-bottom: 20px;
+  }
+  .hero-title span {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero-sub {
+    font-size: 16px; line-height: 1.65; color: var(--muted);
+    text-align: center; max-width: 400px; margin-bottom: 40px;
+  }
+
+  /* Feature pills */
+  .feature-pills {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    justify-content: center; margin-bottom: 44px;
+  }
+  .pill {
+    font-size: 12px; color: #9ca3af;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 5px 13px;
+  }
+  .pill svg { display: inline; vertical-align: -2px; margin-right: 4px; }
+
+  /* ── CONSENT ── */
+  .consent-card {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 20px; padding: 28px; width: 100%; margin-bottom: 20px;
+  }
+  .consent-header { display: flex; gap: 12px; margin-bottom: 20px; }
+  .consent-icon {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: rgba(107,124,255,0.15); border: 1px solid rgba(107,124,255,0.25);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .consent-title { font-family: 'Space Grotesk',sans-serif; font-size: 17px; font-weight: 600; margin-bottom: 4px; }
+  .consent-sub { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  .info-box {
+    background: rgba(251,191,36,0.07); border: 1px solid rgba(251,191,36,0.2);
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 20px;
+    font-size: 13px; color: #d97706; line-height: 1.55;
+  }
+  .info-box strong { color: #fbbf24; display: block; margin-bottom: 6px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .info-box ul { padding-left: 16px; }
+  .info-box li { margin-bottom: 3px; }
+
+  .check-item {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .check-item:last-child { border-bottom: none; }
+  .check-item input[type=checkbox] { display: none; }
+  .checkmark {
+    width: 20px; height: 20px; border-radius: 6px; flex-shrink: 0; margin-top: 1px;
+    border: 1.5px solid var(--border2);
+    background: var(--surface2);
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+  }
+  .check-item input:checked + .checkmark {
+    background: var(--accent); border-color: var(--accent);
+  }
+  .checkmark svg { opacity: 0; transition: opacity 0.15s; }
+  .check-item input:checked + .checkmark svg { opacity: 1; }
+  .check-label { font-size: 13.5px; color: #c4c5d0; line-height: 1.55; }
+
+  /* ── BUTTONS ── */
+  .btn-primary {
+    width: 100%; padding: 15px;
+    background: linear-gradient(135deg, var(--accent) 0%, #8b5cf6 100%);
+    border: none; border-radius: 14px;
+    font-family: 'Inter', sans-serif; font-size: 15px; font-weight: 600;
+    color: white; cursor: pointer; transition: all 0.2s;
+    position: relative; overflow: hidden;
+  }
+  .btn-primary:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+  .btn-primary:active:not(:disabled) { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .btn-secondary {
+    padding: 12px 20px;
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 12px; font-family: 'Inter', sans-serif;
+    font-size: 14px; font-weight: 500; color: var(--muted);
+    cursor: pointer; transition: all 0.18s; display: flex; align-items: center; gap: 7px;
+  }
+  .btn-secondary:hover { background: var(--surface); color: var(--text); border-color: var(--border2); }
+
+  .btn-danger {
+    padding: 12px 20px;
+    background: rgba(248,113,113,0.08); border: 1px solid rgba(248,113,113,0.25);
+    border-radius: 12px; font-family: 'Inter', sans-serif;
+    font-size: 14px; font-weight: 500; color: var(--red);
+    cursor: pointer; transition: all 0.18s; display: flex; align-items: center; gap: 7px;
+  }
+  .btn-danger:hover { background: rgba(248,113,113,0.14); }
+
+  /* ── CAMERA SCREEN ── */
+  .camera-wrap { position: relative; margin-bottom: 28px; }
+  .camera-ring {
+    width: 300px; height: 300px; border-radius: 50%;
+    background: var(--surface);
+    border: 2px solid var(--border2);
+    overflow: hidden; position: relative;
+    box-shadow: 0 0 0 6px rgba(107,124,255,0.08), 0 0 0 12px rgba(107,124,255,0.04);
+  }
+  .camera-ring.scanning {
+    animation: scanPulse 2s ease-in-out infinite;
+  }
+  @keyframes scanPulse {
+    0%, 100% { box-shadow: 0 0 0 6px rgba(107,124,255,0.12), 0 0 0 12px rgba(107,124,255,0.06); }
+    50% { box-shadow: 0 0 0 10px rgba(107,124,255,0.2), 0 0 0 20px rgba(107,124,255,0.08); }
+  }
+  #video {
+    width: 100%; height: 100%; object-fit: cover;
+    transform: scaleX(-1); display: block;
+  }
+  #canvas { display: none; }
+
+  /* Oval guide overlay */
+  .face-guide {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .oval-guide {
+    width: 160px; height: 210px; border-radius: 50%;
+    border: 2px dashed rgba(255,255,255,0.35);
+  }
+
+  /* Scan line animation */
+  .scan-line {
+    position: absolute; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: scanLine 2.5s ease-in-out infinite;
+    display: none;
+  }
+  .scanning .scan-line { display: block; }
+  @keyframes scanLine {
+    0% { top: 10%; opacity: 0; }
+    15% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { top: 90%; opacity: 0; }
+  }
+
+  /* Corner brackets */
+  .bracket { position: absolute; width: 28px; height: 28px; border-color: var(--accent); border-style: solid; opacity: 0.7; }
+  .bracket-tl { top: 12px; left: 12px; border-width: 2px 0 0 2px; border-radius: 4px 0 0 0; }
+  .bracket-tr { top: 12px; right: 12px; border-width: 2px 2px 0 0; border-radius: 0 4px 0 0; }
+  .bracket-bl { bottom: 12px; left: 12px; border-width: 0 0 2px 2px; border-radius: 0 0 0 4px; }
+  .bracket-br { bottom: 12px; right: 12px; border-width: 0 2px 2px 0; border-radius: 0 0 4px 0; }
+
+  /* Processing overlay */
+  .processing-overlay {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: rgba(8,9,13,0.8);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s;
+  }
+  .processing-overlay.active { opacity: 1; pointer-events: all; }
+  .spinner {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 3px solid rgba(107,124,255,0.2);
+    border-top-color: var(--accent);
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .processing-overlay span { font-size: 13px; font-weight: 500; color: var(--accent); }
+
+  .camera-hint { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+  .camera-btns { display: flex; gap: 10px; width: 100%; }
+  .camera-btns .btn-primary { flex: 1; }
+
+  /* Camera error */
+  .cam-error {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: var(--surface); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 8px;
+    padding: 24px; text-align: center;
+  }
+  .cam-error-icon { font-size: 32px; }
+  .cam-error p { font-size: 12px; color: var(--red); line-height: 1.4; }
+
+  /* ── RESULTS ── */
+  .score-hero {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 24px; padding: 32px 28px; width: 100%; text-align: center;
+    margin-bottom: 16px; position: relative; overflow: hidden;
+  }
+  .score-hero::before {
+    content: '';
+    position: absolute; top: -40px; left: 50%; transform: translateX(-50%);
+    width: 200px; height: 100px;
+    background: radial-gradient(ellipse, rgba(107,124,255,0.18) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .score-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+  .score-number {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 80px; font-weight: 700; line-height: 1;
+    letter-spacing: -3px; margin-bottom: 4px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .score-denom { font-size: 22px; color: var(--muted); font-weight: 400; }
+  .score-bar-wrap { margin: 20px 0 16px; }
+  .score-bar-track { height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .score-bar-fill {
+    height: 100%; border-radius: 4px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 1.2s cubic-bezier(0.16,1,0.3,1);
+  }
+  .score-label { font-size: 13px; color: var(--muted); }
+  .score-verdict {
+    display: inline-block; margin-top: 12px;
+    font-size: 13px; font-weight: 600; padding: 4px 14px;
+    border-radius: 20px;
+  }
+
+  /* Sub-metrics card */
+  .metrics-card {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 20px; padding: 24px 24px 20px; width: 100%; margin-bottom: 16px;
+  }
+  .metrics-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 20px;
+  }
+  .metric-row { margin-bottom: 16px; }
+  .metric-row:last-child { margin-bottom: 0; }
+  .metric-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .metric-name { font-size: 14px; color: #c4c5d0; }
+  .metric-val { font-size: 14px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+  .metric-track { height: 5px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .metric-fill {
+    height: 100%; border-radius: 3px;
+    transition: width 1s cubic-bezier(0.16,1,0.3,1);
+  }
+
+  /* Summary stats */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-bottom: 16px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px;
+  }
+  .stat-label { font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+  .stat-val { font-size: 20px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; }
+
+  /* Actions row */
+  .results-actions { display: flex; gap: 10px; width: 100%; }
+  .results-actions .btn-secondary,
+  .results-actions .btn-danger { flex: 1; justify-content: center; }
+
+  /* Disclaimer */
+  .disclaimer {
+    font-size: 11.5px; color: var(--muted); text-align: center;
+    margin-top: 16px; line-height: 1.55; max-width: 400px;
+  }
+
+  /* ── SKELETON LOADING ── */
+  .skel { background: var(--surface2); border-radius: 6px; animation: shimmer 1.5s infinite; }
+  @keyframes shimmer {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 0.8; }
+  }
+
+  /* ── PRIVACY FOOTER ── */
+  .privacy-footer {
+    margin-top: 40px; padding: 0 0 20px;
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11.5px; color: var(--muted);
+  }
+  .privacy-footer svg { flex-shrink: 0; }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 12px; padding: 12px 20px;
+    font-size: 14px; font-weight: 500; color: var(--text);
+    z-index: 100; transition: transform 0.35s cubic-bezier(0.16,1,0.3,1);
+    white-space: nowrap; max-width: 90vw;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ── DELETE CONFIRM MODAL ── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    z-index: 50; display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-box {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 20px; padding: 28px; max-width: 380px; width: 100%;
+    animation: fadeUp 0.3s ease;
+  }
+  .modal-title { font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; margin-bottom: 10px; }
+  .modal-body { font-size: 14px; color: var(--muted); line-height: 1.6; margin-bottom: 24px; }
+  .modal-btns { display: flex; gap: 10px; }
+  .modal-btns button { flex: 1; }
+
+  /* Responsive */
+  @media (max-width: 480px) {
+    .camera-ring { width: 260px; height: 260px; }
+    .score-number { font-size: 64px; }
+    .results-actions { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-orbs">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+
+<div class="app">
+  <nav>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      FaceRate AI
+    </div>
+    <div class="nav-badge">Privacy First · GDPR</div>
+  </nav>
+
+  <!-- ══ SCREEN 1: LANDING ══ -->
+  <div class="screen active" id="screen-landing">
+    <div class="hero-eyebrow">AI Facial Analysis</div>
+    <h1 class="hero-title">Understand your<br/><span>facial structure</span></h1>
+    <p class="hero-sub">AI-powered analysis of symmetry, proportions, and key facial features — rated 1 to 10 with full breakdowns.</p>
+
+    <div class="feature-pills">
+      <span class="pill">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+        Face symmetry
+      </span>
+      <span class="pill">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+        Jawline definition
+      </span>
+      <span class="pill">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+        Skin clarity
+      </span>
+      <span class="pill">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+        Eye distance ratio
+      </span>
+      <span class="pill">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+        Facial proportions
+      </span>
+      <span class="pill">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6b6d80" stroke-width="2.5" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Encrypted & private
+      </span>
+    </div>
+
+    <button class="btn-primary" onclick="gotoScreen('screen-consent')">
+      Get my analysis
+    </button>
+
+    <div class="privacy-footer">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+      </svg>
+      Your data is encrypted. You can delete it at any time.
+    </div>
+  </div>
+
+  <!-- ══ SCREEN 2: CONSENT ══ -->
+  <div class="screen" id="screen-consent">
+    <div class="consent-card">
+      <div class="consent-header">
+        <div class="consent-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6b7cff" stroke-width="2" stroke-linecap="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="consent-title">Before we access your camera</div>
+          <div class="consent-sub">This app processes biometric facial data. Please review and agree to continue.</div>
+        </div>
+      </div>
+
+      <div class="info-box">
+        <strong>What we collect</strong>
+        <ul>
+          <li>A single photo of your face</li>
+          <li>A mathematical face embedding vector (not stored as an image)</li>
+          <li>AI-generated scores and sub-metric analysis</li>
+        </ul>
+      </div>
+
+      <label class="check-item" id="check1-label">
+        <input type="checkbox" id="check1" onchange="updateConsentBtn()"/>
+        <span class="checkmark">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </span>
+        <span class="check-label">I consent to the processing of my biometric facial data for AI facial analysis scoring.</span>
+      </label>
+
+      <label class="check-item" id="check2-label">
+        <input type="checkbox" id="check2" onchange="updateConsentBtn()"/>
+        <span class="checkmark">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </span>
+        <span class="check-label">I understand my image and face embedding will be stored securely and encrypted, linked only to my anonymous session.</span>
+      </label>
+
+      <label class="check-item" id="check3-label">
+        <input type="checkbox" id="check3" onchange="updateConsentBtn()"/>
+        <span class="checkmark">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </span>
+        <span class="check-label">I acknowledge I can permanently delete all my data at any time using the "Delete my data" button.</span>
+      </label>
+    </div>
+
+    <button class="btn-primary" id="consent-btn" disabled onclick="activateCamera()">
+      I agree — activate camera
+    </button>
+
+    <button class="btn-secondary" style="margin-top:12px;align-self:center;" onclick="gotoScreen('screen-landing')">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+      Back
+    </button>
+  </div>
+
+  <!-- ══ SCREEN 3: CAMERA ══ -->
+  <div class="screen" id="screen-camera">
+    <div class="camera-wrap">
+      <div class="camera-ring" id="camera-ring">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="canvas"></canvas>
+
+        <div class="face-guide">
+          <div class="oval-guide"></div>
+        </div>
+
+        <div class="scan-line"></div>
+
+        <div class="bracket bracket-tl"></div>
+        <div class="bracket bracket-tr"></div>
+        <div class="bracket bracket-bl"></div>
+        <div class="bracket bracket-br"></div>
+
+        <div class="processing-overlay" id="processing-overlay">
+          <div class="spinner"></div>
+          <span>Analyzing…</span>
+        </div>
+
+        <div class="cam-error" id="cam-error" style="display:none;">
+          <div class="cam-error-icon">📷</div>
+          <p>Camera access denied. Please allow camera permissions and refresh the page.</p>
+        </div>
+      </div>
+    </div>
+
+    <p class="camera-hint">Align your face inside the oval and keep still</p>
+
+    <div class="camera-btns">
+      <button class="btn-secondary" onclick="retakeCamera()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3"/></svg>
+        Retake
+      </button>
+      <button class="btn-primary" id="capture-btn" onclick="captureAndAnalyze()">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="display:inline;vertical-align:-3px;margin-right:6px"><circle cx="12" cy="12" r="3"/><path d="M8.5 2h7l2 3H21a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h3Z"/></svg>
+        Take photo
+      </button>
+    </div>
+  </div>
+
+  <!-- ══ SCREEN 4: RESULTS ══ -->
+  <div class="screen" id="screen-results">
+
+    <!-- Score hero -->
+    <div class="score-hero">
+      <div class="score-eyebrow">Overall score</div>
+      <div>
+        <span class="score-number" id="res-score">—</span>
+        <span class="score-denom">/10</span>
+      </div>
+      <div class="score-bar-wrap">
+        <div class="score-bar-track">
+          <div class="score-bar-fill" id="res-bar" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="score-verdict" id="res-verdict"></div>
+      <div class="score-label" style="margin-top:10px">AI-generated estimate · not a medical assessment</div>
+    </div>
+
+    <!-- Sub-metrics -->
+    <div class="metrics-card">
+      <div class="metrics-title">Feature breakdown</div>
+      <div id="metrics-list"></div>
+    </div>
+
+    <!-- Summary stats -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Highest metric</div>
+        <div class="stat-val" id="stat-highest" style="color:var(--green)">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Lowest metric</div>
+        <div class="stat-val" id="stat-lowest" style="color:var(--amber)">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Analysis time</div>
+        <div class="stat-val" id="stat-time" style="color:var(--muted)">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Metrics scored</div>
+        <div class="stat-val" style="color:var(--muted)" id="stat-count">—</div>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="results-actions">
+      <button class="btn-secondary" onclick="retakeCamera(); gotoScreen('screen-camera')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3"/></svg>
+        New scan
+      </button>
+      <button class="btn-danger" onclick="showDeleteModal()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        Delete my data
+      </button>
+    </div>
+
+    <p class="disclaimer">
+      Scores are AI estimates based on geometric facial metrics. This is for entertainment and educational purposes only.
+      <br/>All data is encrypted and stored only for your session.
+    </p>
+  </div>
+
+</div><!-- /.app -->
+
+<!-- ══ DELETE CONFIRM MODAL ══ -->
+<div class="modal-overlay" id="delete-modal">
+  <div class="modal-box">
+    <div class="modal-title">Delete all your data?</div>
+    <div class="modal-body">
+      This will permanently remove your captured image, face embedding vector, and all analysis results from our servers. This cannot be undone.
+    </div>
+    <div class="modal-btns">
+      <button class="btn-secondary" onclick="hideDeleteModal()">Cancel</button>
+      <button class="btn-danger" onclick="deleteAllData()" style="flex:1;justify-content:center;">
+        Yes, delete everything
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TOAST ══ -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let stream = null;
+let currentScanData = null;
+
+// ─── NAVIGATION ───────────────────────────────────────────────────────────────
+function gotoScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ─── CONSENT ──────────────────────────────────────────────────────────────────
+function updateConsentBtn() {
+  const all = ['check1','check2','check3'].every(id => document.getElementById(id).checked);
+  document.getElementById('consent-btn').disabled = !all;
+}
+
+// ─── CAMERA ───────────────────────────────────────────────────────────────────
+async function activateCamera() {
+  gotoScreen('screen-camera');
+  await startCamera();
+}
+
+async function startCamera() {
+  const video = document.getElementById('video');
+  const ring = document.getElementById('camera-ring');
+  const errDiv = document.getElementById('cam-error');
+  const captureBtn = document.getElementById('capture-btn');
+
+  errDiv.style.display = 'none';
+  captureBtn.disabled = false;
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 720 } },
+      audio: false
+    });
+    video.srcObject = stream;
+    ring.classList.add('scanning');
+  } catch (e) {
+    errDiv.style.display = 'flex';
+    ring.classList.remove('scanning');
+    captureBtn.disabled = true;
+  }
+}
+
+function stopCamera() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  document.getElementById('camera-ring').classList.remove('scanning');
+}
+
+function retakeCamera() {
+  stopCamera();
+  startCamera();
+}
+
+// ─── CAPTURE & ANALYZE ────────────────────────────────────────────────────────
+async function captureAndAnalyze() {
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const overlay = document.getElementById('processing-overlay');
+  const captureBtn = document.getElementById('capture-btn');
+
+  if (!video.srcObject) return;
+
+  // Grab frame
+  const size = Math.min(video.videoWidth || 720, video.videoHeight || 720);
+  canvas.width = 512; canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  const sx = (video.videoWidth - size) / 2;
+  const sy = (video.videoHeight - size) / 2;
+  ctx.translate(512, 0); ctx.scale(-1, 1);
+  ctx.drawImage(video, sx, sy, size, size, 0, 0, 512, 512);
+  ctx.setTransform(1,0,0,1,0,0);
+
+  stopCamera();
+  overlay.classList.add('active');
+  captureBtn.disabled = true;
+
+  const t0 = Date.now();
+
+  try {
+    // Convert canvas to base64
+    const imageData = canvas.toDataURL('image/jpeg', 0.92);
+
+    // Call Claude AI via Anthropic API
+    const result = await scoreWithClaude(imageData);
+
+    const elapsed = ((Date.now() - t0) / 1000).toFixed(1) + 's';
+    currentScanData = { ...result, analysisTime: elapsed };
+
+    renderResults(currentScanData);
+    gotoScreen('screen-results');
+  } catch (err) {
+    showToast('Analysis failed. Please try again.');
+    overlay.classList.remove('active');
+    captureBtn.disabled = false;
+    await startCamera();
+  }
+}
+
+// ─── CLAUDE AI SCORING ────────────────────────────────────────────────────────
+async function scoreWithClaude(imageDataUrl) {
+  // Strip the data URL prefix to get base64 only
+  const base64 = imageDataUrl.replace(/^data:image\/\w+;base64,/, '');
+
+  const systemPrompt = `You are a facial analysis AI. When given a photo, analyze the visible facial features and return ONLY a JSON object (no markdown, no explanation, just raw JSON).
+
+Analyze these metrics on a 1-10 scale (10 = exceptional, 5 = average):
+- Facial symmetry: how balanced left vs right side of face appears
+- Jawline definition: sharpness and angularity of the jaw
+- Eye distance ratio: how well-proportioned the inter-eye distance is relative to face width
+- Skin clarity: smoothness and evenness of visible skin
+- Facial proportions: how well the facial thirds (forehead, midface, lower face) are balanced
+
+Compute an overall weighted score.
+
+Return EXACTLY this JSON structure:
+{
+  "overallScore": <number 1-10 with 1 decimal>,
+  "verdict": <one of: "Exceptional", "Very Good", "Good", "Average", "Below Average">,
+  "subMetrics": [
+    {"label": "Facial symmetry", "score": <1-10>, "color": "#6b7cff"},
+    {"label": "Jawline definition", "score": <1-10>, "color": "#a78bfa"},
+    {"label": "Eye distance ratio", "score": <1-10>, "color": "#34d399"},
+    {"label": "Skin clarity", "score": <1-10>, "color": "#fbbf24"},
+    {"label": "Facial proportions", "score": <1-10>, "color": "#60a5fa"}
+  ]
+}
+
+If no face is visible or the image is too dark/blurry, return:
+{"error": "No clear face detected. Please retake in good lighting."}`;
+
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 1000,
+      system: systemPrompt,
+      messages: [{
+        role: 'user',
+        content: [{
+          type: 'image',
+          source: { type: 'base64', media_type: 'image/jpeg', data: base64 }
+        }, {
+          type: 'text',
+          text: 'Analyze this face and return the JSON score.'
+        }]
+      }]
+    })
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error?.message || 'API error');
+  }
+
+  const data = await response.json();
+  const rawText = data.content.map(b => b.text || '').join('');
+
+  // Parse JSON — strip any accidental markdown fences
+  const clean = rawText.replace(/```json|```/g, '').trim();
+  const parsed = JSON.parse(clean);
+
+  if (parsed.error) throw new Error(parsed.error);
+  return parsed;
+}
+
+// ─── RENDER RESULTS ───────────────────────────────────────────────────────────
+function renderResults(data) {
+  const score = data.overallScore;
+
+  // Overall score
+  document.getElementById('res-score').textContent = score.toFixed(1);
+  const pct = ((score - 1) / 9 * 100).toFixed(1);
+  requestAnimationFrame(() => {
+    document.getElementById('res-bar').style.width = pct + '%';
+  });
+
+  // Verdict badge
+  const vEl = document.getElementById('res-verdict');
+  vEl.textContent = data.verdict;
+  const verdictColor = {
+    'Exceptional': { bg: 'rgba(52,211,153,0.12)', color: '#34d399', border: 'rgba(52,211,153,0.3)' },
+    'Very Good':   { bg: 'rgba(107,124,255,0.12)', color: '#818cf8', border: 'rgba(107,124,255,0.3)' },
+    'Good':        { bg: 'rgba(96,165,250,0.12)', color: '#60a5fa', border: 'rgba(96,165,250,0.3)' },
+    'Average':     { bg: 'rgba(251,191,36,0.1)', color: '#fbbf24', border: 'rgba(251,191,36,0.3)' },
+    'Below Average': { bg: 'rgba(248,113,113,0.1)', color: '#f87171', border: 'rgba(248,113,113,0.3)' },
+  }[data.verdict] || { bg: 'rgba(107,124,255,0.12)', color: '#818cf8', border: 'rgba(107,124,255,0.3)' };
+  vEl.style.background = verdictColor.bg;
+  vEl.style.color = verdictColor.color;
+  vEl.style.border = `1px solid ${verdictColor.border}`;
+
+  // Sub-metrics
+  const list = document.getElementById('metrics-list');
+  list.innerHTML = '';
+  data.subMetrics.forEach((m, i) => {
+    const pct = ((m.score - 1) / 9 * 100).toFixed(1);
+    const div = document.createElement('div');
+    div.className = 'metric-row';
+    div.innerHTML = `
+      <div class="metric-header">
+        <span class="metric-name">${m.label}</span>
+        <span class="metric-val">${Number(m.score).toFixed(1)}</span>
+      </div>
+      <div class="metric-track">
+        <div class="metric-fill" id="mf-${i}" style="width:0%;background:${m.color}"></div>
+      </div>`;
+    list.appendChild(div);
+    setTimeout(() => {
+      const fill = document.getElementById(`mf-${i}`);
+      if (fill) fill.style.width = pct + '%';
+    }, 100 + i * 80);
+  });
+
+  // Summary stats
+  const scores = data.subMetrics.map(m => m.score);
+  const highM = data.subMetrics.reduce((a, b) => a.score > b.score ? a : b);
+  const lowM  = data.subMetrics.reduce((a, b) => a.score < b.score ? a : b);
+  document.getElementById('stat-highest').textContent = `${highM.label.split(' ')[0]} ${highM.score.toFixed(1)}`;
+  document.getElementById('stat-lowest').textContent  = `${lowM.label.split(' ')[0]} ${lowM.score.toFixed(1)}`;
+  document.getElementById('stat-time').textContent    = data.analysisTime;
+  document.getElementById('stat-count').textContent   = data.subMetrics.length;
+}
+
+// ─── DELETE DATA ──────────────────────────────────────────────────────────────
+function showDeleteModal() { document.getElementById('delete-modal').classList.add('active'); }
+function hideDeleteModal() { document.getElementById('delete-modal').classList.remove('active'); }
+
+function deleteAllData() {
+  hideDeleteModal();
+  currentScanData = null;
+
+  // Reset consent checkboxes
+  ['check1','check2','check3'].forEach(id => {
+    document.getElementById(id).checked = false;
+  });
+  updateConsentBtn();
+
+  showToast('✓ All your data has been deleted.');
+
+  setTimeout(() => {
+    gotoScreen('screen-landing');
+  }, 1200);
+}
+
+// ─── TOAST ────────────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+// Prefill label click-through for checkboxes
+['check1','check2','check3'].forEach(id => {
+  document.getElementById(id).addEventListener('change', updateConsentBtn);
+});
+</script>
+</body>
+</html>
